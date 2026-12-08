@@ -67,14 +67,14 @@ struct ContentView: View {
 
     @ViewBuilder private var banners: some View {
         if model.connected && !model.canListen {
-            banner("Spatha needs Input Monitoring permission to see your button presses. Enable it, then quit and reopen Spatha.",
+            banner("spatha4mac needs Input Monitoring permission to see your button presses. Enable it, then quit and reopen spatha4mac.",
                    button: "Open Input Monitoring") { model.openInputMonitoring() }
         } else if model.inputBlocked {
             banner("Another app (likely Karabiner-Elements) is holding the mouse's keyboard interface. Quit it, then reconnect.",
                    button: "Reconnect") { model.connect() }
         }
         if !model.canPost {
-            banner("Spatha needs Accessibility permission to run shortcuts and commands.",
+            banner("spatha4mac needs Accessibility permission to run shortcuts and commands.",
                    button: "Open Accessibility") { model.requestAccessibility() }
         }
     }
@@ -99,7 +99,7 @@ enum Launch {
     }
     /// Started by the login agent: stay in the menu bar, no window.
     static let background = args.contains("--background")
-    static let showNotification = Notification.Name("com.nofriction.spatha.show")
+    static let showNotification = Notification.Name("org.nofriction.spatha4mac.show")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -180,10 +180,10 @@ struct MenuBarMenu: View {
         Toggle("Buttons active", isOn: $model.remapEnabled)
         Toggle("Start at login", isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) }))
         Divider()
-        Button("Open Spatha…") { model.show("main") }.keyboardShortcut(",")
+        Button("Open spatha4mac…") { model.show("main") }.keyboardShortcut(",")
         Button("Diagnostics…") { model.show("diagnostics") }
         Divider()
-        Button("Quit Spatha") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("Quit spatha4mac") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
@@ -193,8 +193,10 @@ struct SpathaApp: App {
     @State private var model: AppModel
 
     init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Spatha")
+        if Bundle.main.bundleIdentifier == AppPaths.bundleID, AppPaths.migrateDefaults(keys: ["remapEnabled"]) {
+            try? Login.service.register()      // the old Spatha app started at login; keep doing so
+        }
+        let support = AppPaths.support
         let map = Launch.arg("--map") ?? support.appendingPathComponent("button-map.json").path
         let m = AppModel(mapURL: URL(fileURLWithPath: map))
         if let sel = Launch.arg("--select") { m.select(sel) }
@@ -214,14 +216,14 @@ struct SpathaApp: App {
                 .onAppear { delegate.model = model }
         }
 
-        Window("Spatha", id: "main") {
+        Window("spatha4mac", id: "main") {
             ContentView().environment(model).fixedSize()
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
 
-        Window("Spatha Diagnostics", id: "diagnostics") {
+        Window("spatha4mac Diagnostics", id: "diagnostics") {
             DiagnosticsView().environment(model).fixedSize()
         }
         .windowResizability(.contentSize)

@@ -88,7 +88,7 @@ public final class SpathaConfig: @unchecked Sendable {
     public static let dpiRange = 100...19000
     public static let dpiStep = 50
 
-    static let hidMode = CFRunLoopMode("com.nofriction.spatha.config" as CFString)
+    static let hidMode = CFRunLoopMode("org.nofriction.spatha4mac.config" as CFString)
 
     private var runLoop: CFRunLoop!
     private var manager: IOHIDManager?

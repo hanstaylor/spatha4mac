@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "Spatha",
+    name: "spatha4mac",
     platforms: [.macOS(.v15)],
     products: [
-        .executable(name: "Spatha", targets: ["SpathaApp"]),
+        .executable(name: "spatha4mac", targets: ["SpathaApp"]),
         .executable(name: "spatha-cli", targets: ["SpathaCLI"]),
     ],
     targets: [

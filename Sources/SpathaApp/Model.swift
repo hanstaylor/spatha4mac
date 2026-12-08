@@ -71,7 +71,7 @@ enum Page: String, CaseIterable, Identifiable {
 
 /// Start at login: a LaunchAgent inside the bundle that launches the app with --background.
 enum Login {
-    static let service = SMAppService.agent(plistName: "com.nofriction.spatha.agent.plist")
+    static let service = SMAppService.agent(plistName: "org.nofriction.spatha4mac.agent.plist")
 }
 
 // MARK: - Model
@@ -129,7 +129,7 @@ final class AppModel {
     var configError: String?
     var configStatus: String?
     @ObservationIgnored let config = SpathaConfig()
-    @ObservationIgnored private let configQueue = DispatchQueue(label: "com.nofriction.spatha.config-ops")
+    @ObservationIgnored private let configQueue = DispatchQueue(label: "org.nofriction.spatha4mac.config-ops")
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var ledWork: DispatchWorkItem?
 

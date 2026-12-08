@@ -2,7 +2,7 @@
 
 A native macOS app for the ASUS ROG Spatha X, replacing Armoury Crate (Windows only) and Karabiner-Elements.
 
-The mouse stores its bindings on-board. Each non-standard button is programmed to send a key macOS ignores (F13–F20), and Spatha, running in the menu bar, turns those into actions: keyboard shortcuts, macOS commands (Mission Control, desktops, screenshots, media), mouse back/forward, opening apps or running shell commands. It also sets the mouse's DPI stages, polling rate, button response, angle snapping and lighting.
+The mouse stores its bindings on-board. Each non-standard button is programmed to send a key macOS ignores (F13–F20), and spatha4mac, running in the menu bar, turns those into actions: keyboard shortcuts, macOS commands (Mission Control, desktops, screenshots, media), mouse back/forward, opening apps or running shell commands. It also sets the mouse's DPI stages, polling rate, button response, angle snapping and lighting.
 
 | Button | Sends |
 |---|---|
@@ -18,7 +18,7 @@ Works over the 2.4 GHz dongle (`0b05:1979`) or cable (`0b05:1977`).
 Requires macOS 15+ and Xcode (or the Xcode Command Line Tools).
 
 ```sh
-./make-app.sh             # build + sign build/Spatha.app
+./make-app.sh             # build + sign build/spatha4mac.app
 ./make-app.sh --install   # also install to /Applications and relaunch
 ```
 
@@ -28,9 +28,9 @@ Requires macOS 15+ and Xcode (or the Xcode Command Line Tools).
 IDENTITY="Apple Development: Your Name (TEAMID)" ./make-app.sh --install
 ```
 
-On first run, grant Spatha **Input Monitoring** (to read button presses) and **Accessibility** (to send shortcuts) in System Settings → Privacy & Security. With ad-hoc signing macOS may ask again after a rebuild. Enable **Start at login** from the menu bar icon.
+On first run, grant spatha4mac **Input Monitoring** (to read button presses) and **Accessibility** (to send shortcuts) in System Settings → Privacy & Security. With ad-hoc signing macOS may ask again after a rebuild. Enable **Start at login** from the menu bar icon.
 
-Settings live in `~/Library/Application Support/Spatha/` (`actions.json` maps each F-key to an action).
+Settings live in `~/Library/Application Support/spatha4mac/` (`actions.json` maps each F-key to an action).
 
 The mouse's buttons must first be programmed to send F13–F20 (once; it's stored on the mouse): `python3 tools/apply_fkeys.py` then `swift run spatha-cli save`.
 

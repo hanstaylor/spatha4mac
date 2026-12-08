@@ -286,8 +286,7 @@ public struct ActionConfig: Codable, Equatable {
     ])
 
     public static var url: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Spatha/actions.json")
+        AppPaths.support.appendingPathComponent("actions.json")
     }
 
     public static func load() -> ActionConfig {
@@ -310,7 +309,7 @@ public struct ActionConfig: Codable, Equatable {
 // MARK: - Key suppressor
 
 /// Swallows F13–F20 system-wide so apps never see the mouse's raw button keys (Excel, for one,
-/// types them as a "?" box). Spatha reads the presses straight from the HID device, so it still
+/// types them as a "?" box). spatha4mac reads the presses straight from the HID device, so it still
 /// gets them. Macs have no physical F13–F20, so in practice only the Spatha sends these.
 public final class KeySuppressor {
     public static let codes: Set<Int64> = Set(KeyCodes.fkeyCodes[12...19].map { Int64($0) })

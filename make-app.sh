@@ -1,6 +1,6 @@
 #!/bin/bash
-# Build Spatha.app.
-#   ./make-app.sh            build into build/Spatha.app
+# Build spatha4mac.app.
+#   ./make-app.sh            build into build/spatha4mac.app
 #   ./make-app.sh --install  also install to /Applications (quits and relaunches a running copy)
 #
 # Signing: set IDENTITY to a "Developer ID Application" or "Apple Development" certificate in
@@ -17,14 +17,14 @@ if [[ "$IDENTITY" != "-" ]] && ! security find-identity -v -p codesigning 2>/dev
   echo "note: signing identity \"$IDENTITY\" not found; signing ad hoc (set IDENTITY to use your own)"
   IDENTITY="-"
 fi
-APP="build/Spatha.app"
-AGENT="com.nofriction.spatha.agent"
+APP="build/spatha4mac.app"
+AGENT="org.nofriction.spatha4mac.agent"
 
 command -v swift >/dev/null || { echo "error: Swift not found. Install Xcode or the Command Line Tools (xcode-select --install)."; exit 1; }
-swift build -c release --product Spatha
+swift build -c release --product spatha4mac
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/LaunchAgents"
-cp .build/release/Spatha "$APP/Contents/MacOS/Spatha"
+cp .build/release/spatha4mac "$APP/Contents/MacOS/spatha4mac"
 [[ -f icon/AppIcon.icns ]] || ./icon/make-icns.sh
 cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
@@ -33,10 +33,10 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>com.nofriction.spatha</string>
-  <key>CFBundleName</key><string>Spatha</string>
-  <key>CFBundleDisplayName</key><string>Spatha</string>
-  <key>CFBundleExecutable</key><string>Spatha</string>
+  <key>CFBundleIdentifier</key><string>org.nofriction.spatha4mac</string>
+  <key>CFBundleName</key><string>spatha4mac</string>
+  <key>CFBundleDisplayName</key><string>spatha4mac</string>
+  <key>CFBundleExecutable</key><string>spatha4mac</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
@@ -44,8 +44,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSInputMonitoringUsageDescription</key><string>Spatha reads your ROG Spatha X's button presses so it can run the actions you assign to them.</string>
-  <key>NSAccessibilityUsageDescription</key><string>Spatha sends the shortcuts you assign to your mouse buttons.</string>
+  <key>NSInputMonitoringUsageDescription</key><string>spatha4mac reads your ROG Spatha X's button presses so it can run the actions you assign to them.</string>
+  <key>NSAccessibilityUsageDescription</key><string>spatha4mac sends the shortcuts you assign to your mouse buttons.</string>
 </dict>
 </plist>
 EOF
@@ -57,8 +57,8 @@ cat > "$APP/Contents/Library/LaunchAgents/$AGENT.plist" <<EOF
 <plist version="1.0">
 <dict>
   <key>Label</key><string>${AGENT}</string>
-  <key>BundleProgram</key><string>Contents/MacOS/Spatha</string>
-  <key>ProgramArguments</key><array><string>Spatha</string><string>--background</string></array>
+  <key>BundleProgram</key><string>Contents/MacOS/spatha4mac</string>
+  <key>ProgramArguments</key><array><string>spatha4mac</string><string>--background</string></array>
   <key>RunAtLoad</key><true/>
   <key>LimitLoadToSessionType</key><string>Aqua</string>
   <key>ProcessType</key><string>Interactive</string>
@@ -70,8 +70,15 @@ codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP" 2>
 codesign --verify --strict "$APP" && echo "signed: $APP ($VERSION/$BUILD)"
 
 if [[ "${1:-}" == "--install" ]]; then
-  DEST="/Applications/Spatha.app"
-  pkill -x Spatha 2>/dev/null && sleep 1 || true
+  DEST="/Applications/spatha4mac.app"
+  pkill -x spatha4mac 2>/dev/null && sleep 1 || true
+  # the app used to be Spatha.app (com.nofriction.spatha); remove it and its login agent
+  if [[ -d /Applications/Spatha.app ]]; then
+    pkill -x Spatha 2>/dev/null && sleep 1 || true
+    launchctl bootout "gui/$(id -u)/com.nofriction.spatha.agent" 2>/dev/null || true
+    rm -rf /Applications/Spatha.app
+    echo "removed old /Applications/Spatha.app"
+  fi
   rm -rf "$DEST"
   ditto "$APP" "$DEST"
   echo "installed: $DEST"
