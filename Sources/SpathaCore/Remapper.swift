@@ -88,8 +88,10 @@ public enum SystemCommand: String, CaseIterable, Identifiable, Sendable {
     var kind: Kind {
         switch self {
         case .missionControl: return .run { Self.missionControl([]) }
-        case .appWindows: return .run { Self.missionControl(["2"]) }
-        case .showDesktop: return .run { Self.missionControl(["1"]) }
+        // macOS's default shortcuts (System Settings → Keyboard → Mission Control). Launching
+        // "Mission Control" with the 2/1 argument no longer works on current macOS.
+        case .appWindows: return .keys(125, .maskControl)        // ⌃↓
+        case .showDesktop: return .keys(103, [])                 // F11
         case .apps: return .run { Self.openApp("/System/Applications/Apps.app") }
         case .spaceLeft: return .keys(123, .maskControl)
         case .spaceRight: return .keys(124, .maskControl)
