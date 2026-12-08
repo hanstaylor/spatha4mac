@@ -87,9 +87,9 @@ public enum SystemCommand: String, CaseIterable, Identifiable, Sendable {
 
     var kind: Kind {
         switch self {
-        case .missionControl: return .run { Self.missionControl([]) }
-        // macOS's default shortcuts (System Settings → Keyboard → Mission Control). Launching
-        // "Mission Control" with the 2/1 argument no longer works on current macOS.
+        case .missionControl: return .keys(126, .maskControl)    // ⌃↑
+        // macOS's default shortcuts (System Settings → Keyboard → Mission Control). Launching the
+        // Mission Control app binary (with or without the 2/1 argument) does nothing on current macOS.
         case .appWindows: return .keys(125, .maskControl)        // ⌃↓
         case .showDesktop: return .keys(103, [])                 // F11
         case .apps: return .run { Self.openApp("/System/Applications/Apps.app") }
@@ -112,10 +112,6 @@ public enum SystemCommand: String, CaseIterable, Identifiable, Sendable {
         case .brightnessUp: return .media(2)
         case .brightnessDown: return .media(3)
         }
-    }
-
-    static func missionControl(_ args: [String]) {
-        launch("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", args)
     }
 
     static func launch(_ path: String, _ args: [String]) {
