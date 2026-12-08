@@ -11,7 +11,7 @@ struct DiagnosticsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 wizardHeader
                 HStack(alignment: .top, spacing: 16) {
-                    TopView().scaleEffect(0.8).frame(width: 168, height: 260)
+                    TopView().scaleEffect(0.8).frame(width: 164, height: 266)
                     SideView()
                 }
                 wizardControls

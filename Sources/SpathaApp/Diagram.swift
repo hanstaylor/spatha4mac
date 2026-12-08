@@ -85,24 +85,40 @@ func boxButton(_ id: String, _ label: String, _ x: CGFloat, _ y: CGFloat, _ w: C
     ButtonView(id: id, label: label, shape: Box(c: CGPoint(x: x, y: y), w: w, h: h, r: r), labelAt: CGPoint(x: x, y: y))
 }
 
-/// Top view, front of the mouse at the top. Based on ASUS product photos.
+/// Top view, front of the mouse at the top. The body outline is traced from the alpha mask of
+/// ASUS's top-down product photo (scale 0.5); buttons follow the seams in the same photo.
 struct TopView: View {
+    static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+    static let body = Polygon(points: [p(161.0, 4.0), p(120.5, 8.5), p(87.0, 13.0), p(63.0, 17.5), p(42.0, 22.0), p(38.0, 26.5), p(33.5, 31.0), p(29.0, 35.5), p(26.5, 40.0), p(26.0, 44.5), p(25.5, 49.0), p(24.5, 53.5), p(24.0, 58.0), p(23.0, 62.5), p(22.0, 67.0), p(21.5, 71.5), p(20.5, 76.0), p(20.0, 80.5), p(19.0, 85.0), p(18.5, 89.5), p(19.0, 94.0), p(20.5, 98.5), p(22.0, 103.0), p(22.5, 107.5), p(21.5, 112.0), p(21.0, 116.5), p(20.5, 121.0), p(21.5, 125.5), p(20.0, 130.0), p(17.0, 134.5), p(13.5, 139.0), p(10.0, 143.5), p(6.5, 148.0), p(4.0, 152.5), p(3.5, 157.0), p(4.0, 161.5), p(4.0, 166.0), p(4.5, 170.5), p(4.5, 175.0), p(5.0, 179.5), p(5.5, 184.0), p(5.5, 188.5), p(6.0, 193.0), p(6.5, 197.5), p(6.5, 202.0), p(7.0, 206.5), p(7.5, 211.0), p(7.5, 215.5), p(8.0, 220.0), p(9.5, 224.5), p(13.5, 229.0), p(17.5, 233.5), p(21.0, 238.0), p(25.0, 242.5), p(29.0, 247.0), p(33.0, 251.5), p(37.0, 256.0), p(41.0, 260.5), p(43.5, 265.0), p(45.5, 269.5), p(48.0, 274.0), p(50.5, 278.5), p(53.0, 283.0), p(55.5, 287.5), p(58.5, 292.0), p(61.5, 296.5), p(65.0, 301.0), p(69.5, 305.5), p(85.5, 309.5), p(98.0, 309.5), p(134.0, 305.5), p(145.5, 301.0), p(151.5, 296.5), p(156.0, 292.0), p(160.0, 287.5), p(163.5, 283.0), p(166.5, 278.5), p(169.5, 274.0), p(172.0, 269.5), p(174.5, 265.0), p(176.5, 260.5), p(178.5, 256.0), p(180.5, 251.5), p(182.0, 247.0), p(183.5, 242.5), p(184.5, 238.0), p(186.0, 233.5), p(187.0, 229.0), p(187.5, 224.5), p(188.5, 220.0), p(189.5, 215.5), p(190.5, 211.0), p(191.0, 206.5), p(192.0, 202.0), p(192.5, 197.5), p(193.5, 193.0), p(194.0, 188.5), p(194.5, 184.0), p(195.5, 179.5), p(196.0, 175.0), p(196.5, 170.5), p(197.0, 166.0), p(197.5, 161.5), p(198.0, 157.0), p(198.5, 152.5), p(198.5, 148.0), p(199.0, 143.5), p(199.0, 139.0), p(199.0, 134.5), p(199.0, 130.0), p(199.0, 125.5), p(199.0, 121.0), p(198.5, 116.5), p(198.5, 112.0), p(198.5, 107.5), p(198.0, 103.0), p(195.0, 98.5), p(190.5, 94.0), p(186.0, 89.5), p(181.5, 85.0), p(177.0, 80.5), p(173.0, 76.0), p(174.0, 71.5), p(175.0, 67.0), p(176.0, 62.5), p(177.0, 58.0), p(178.0, 53.5), p(179.0, 49.0), p(179.5, 44.5), p(179.0, 40.0), p(178.5, 35.5), p(178.5, 31.0), p(178.0, 26.5), p(177.0, 22.0), p(175.5, 17.5), p(174.0, 13.0), p(172.5, 8.5), p(170.5, 4.0)])
+    static let leftButton = Polygon(points: [p(55, 21), p(96, 11), p(96, 123), p(50, 154), p(55, 110), p(54, 66)])
+    static let rightButton = Polygon(points: [p(121, 9), p(168, 4), p(176, 62), p(171, 136), p(121, 124)])
+    static let small1 = Polygon(points: [p(41, 27), p(53, 23), p(54, 62), p(42, 66)])
+    static let small2 = Polygon(points: [p(42, 69), p(54, 65), p(55, 108), p(43, 112)])
+    static let thumbRest = Polygon(points: [p(20, 131), p(50, 156), p(53, 250), p(32, 252), p(6, 162)])
+
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 90).fill(Color.primary.opacity(0.05))
-                .overlay(RoundedRectangle(cornerRadius: 90).stroke(Color.primary.opacity(0.25)))
-                .frame(width: 200, height: 316).position(x: 105, y: 162)
-            boxButton("left", "", 63, 85, 60, 140, r: 26)
-            boxButton("right", "", 153, 85, 70, 140, r: 26)
-            boxButton("top1", "▲", 20, 58, 16, 34, r: 4)
-            boxButton("top2", "▼", 20, 98, 16, 34, r: 4)
-            boxButton("wheelUp", "", 108, 28, 24, 18, r: 4)
-            boxButton("middle", "", 108, 60, 24, 40)
-            boxButton("wheelDown", "", 108, 92, 24, 18, r: 4)
-            boxButton("dpi", "DPI", 108, 124, 34, 20, r: 5)
-            Text("TOP").font(.caption2.weight(.medium)).foregroundStyle(.tertiary).position(x: 105, y: 250)
+            Self.body.fill(Color.primary.opacity(0.05))
+            Self.body.stroke(Color.primary.opacity(0.28), lineWidth: 1)
+            // non-button detail: wheel slot, thumb rest, right-side panel seam, ROG logo
+            Box(c: Self.p(109, 66), w: 26, h: 116, r: 7).fill(Color.primary.opacity(0.06))
+            Self.thumbRest.fill(Color.primary.opacity(0.04))
+            Self.thumbRest.stroke(Color.primary.opacity(0.15), lineWidth: 1)
+            Path { p in p.move(to: Self.p(171, 136)); p.addLine(to: Self.p(184, 218)) }
+                .stroke(Color.primary.opacity(0.15), lineWidth: 1)
+            Text("ROG").font(.system(size: 9, weight: .heavy)).foregroundStyle(.tertiary).position(x: 106, y: 278)
+
+            ButtonView(id: "left", label: "", shape: Self.leftButton, labelAt: Self.leftButton.centroid)
+            ButtonView(id: "right", label: "", shape: Self.rightButton, labelAt: Self.rightButton.centroid)
+            ButtonView(id: "top1", label: "▲", shape: Self.small1, labelAt: Self.small1.centroid)
+            ButtonView(id: "top2", label: "▼", shape: Self.small2, labelAt: Self.small2.centroid)
+            boxButton("wheelUp", "", 109, 54, 14, 11, r: 3)
+            boxButton("middle", "", 109, 75, 14, 26, r: 4)
+            boxButton("wheelDown", "", 109, 96, 14, 11, r: 3)
+            boxButton("dpi", "DPI", 109, 115, 24, 13, r: 4)
+            Text("TOP").font(.caption2.weight(.medium)).foregroundStyle(.tertiary).position(x: 106, y: 322)
         }
-        .frame(width: 210, height: 326)
+        .frame(width: 205, height: 332)
     }
 }
 
