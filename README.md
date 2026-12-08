@@ -1,6 +1,6 @@
-# Spatha
+# spatha4mac
 
-A native macOS app for the ASUS ROG Spatha X mouse, replacing Armoury Crate (Windows only) and Karabiner-Elements.
+A native macOS app for the ASUS ROG Spatha X, replacing Armoury Crate (Windows only) and Karabiner-Elements.
 
 The mouse stores its bindings on-board. Each non-standard button is programmed to send a key macOS ignores (F13–F20), and Spatha, running in the menu bar, turns those into actions: keyboard shortcuts, macOS commands (Mission Control, desktops, screenshots, media), mouse back/forward, opening apps or running shell commands. It also sets the mouse's DPI stages, polling rate, button response, angle snapping and lighting.
 
