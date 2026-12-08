@@ -7,34 +7,52 @@ struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        @Bindable var model = model
         VStack(spacing: 0) {
             banners
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 10) {
-                    SideView()
-                    HStack(alignment: .top, spacing: 16) {
-                        TopView()
-                        VStack(alignment: .leading, spacing: 10) {
-                            statusLine
-                            Text("Click a button on the diagram, or press it on the mouse, to change what it does.")
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            if let a = model.lastAction {
-                                Label(a, systemImage: "bolt.fill").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Diagnostics…") { openWindow(id: "diagnostics") }.controlSize(.small)
-                        }
-                        .frame(width: 170, height: 300, alignment: .topLeading)
-                        .padding(.top, 20)
-                    }
-                }
-                VStack(spacing: 14) {
-                    ActionEditor()
-                    ButtonList()
-                }
-                .frame(width: 380)
+            Picker("", selection: $model.page) {
+                ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
             }
-            .padding(22)
+            .pickerStyle(.segmented).labelsHidden()
+            .frame(width: 420)
+            .padding(.top, 16)
+            Group {
+                switch model.page {
+                case .buttons: buttonsPage
+                case .dpi: DPIPage()
+                case .lighting: LightingPage()
+                }
+            }
+            .frame(width: 838, alignment: .topLeading)
+            .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 18)
+        }
+    }
+
+    private var buttonsPage: some View {
+        HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 10) {
+                SideView()
+                HStack(alignment: .top, spacing: 16) {
+                    TopView()
+                    VStack(alignment: .leading, spacing: 10) {
+                        statusLine
+                        Text("Click a button on the diagram, or press it on the mouse, to change what it does.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if let a = model.lastAction {
+                            Label(a, systemImage: "bolt.fill").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Diagnostics…") { openWindow(id: "diagnostics") }.controlSize(.small)
+                    }
+                    .frame(width: 170, height: 300, alignment: .topLeading)
+                    .padding(.top, 20)
+                }
+            }
+            VStack(spacing: 14) {
+                ActionEditor()
+                ButtonList()
+            }
+            .frame(width: 380)
         }
     }
 
@@ -181,6 +199,9 @@ struct SpathaApp: App {
         let m = AppModel(mapURL: URL(fileURLWithPath: map))
         if let sel = Launch.arg("--select") { m.select(sel) }
         if let t = Launch.arg("--type"), let type = ActionType(rawValue: t) { m.editorType = type }
+        if let pg = Launch.arg("--page"), let page = Page.allCases.first(where: { $0.rawValue.lowercased().hasPrefix(pg.lowercased()) }) {
+            m.page = page
+        }
         _model = State(initialValue: m)
     }
 

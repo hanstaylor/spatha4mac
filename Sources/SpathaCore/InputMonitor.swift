@@ -130,18 +130,6 @@ public final class InputMonitor {
             }, ctx)
             IOHIDDeviceScheduleWithRunLoop(d, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
             opened.append(d)
-            if r == 0 && up == 0xFF01 {
-                // vendor interface: watch raw reports in case the mouse announces button presses there
-                let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
-                reportBuffers.append(buf)
-                IOHIDDeviceRegisterInputReportCallback(d, buf, 64, { ctx, _, _, _, reportID, report, len in
-                    guard let ctx else { return }
-                    let bytes = UnsafeBufferPointer(start: report, count: min(len, 16))
-                    let hex = bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
-                    let ev = InputEvent(kind: .vendor, code: Int(reportID), value: 1, raw: hex, time: Date())
-                    Unmanaged<InputMonitor>.fromOpaque(ctx).takeUnretainedValue().onEvent?(ev)
-                }, ctx)
-            }
         }
         interfaces = out.sorted { $0.name < $1.name }
         return interfaces

@@ -64,6 +64,11 @@ enum ActionType: String, CaseIterable, Identifiable {
 
 enum ButtonState { case idle, target, mapped, silent, lit }
 
+enum Page: String, CaseIterable, Identifiable {
+    case buttons = "Buttons", dpi = "DPI & Performance", lighting = "Lighting"
+    var id: String { rawValue }
+}
+
 /// Start at login: a LaunchAgent inside the bundle that launches the app with --background.
 enum Login {
     static let service = SMAppService.agent(plistName: "com.nofriction.spatha.agent.plist")
@@ -115,6 +120,18 @@ final class AppModel {
     @ObservationIgnored private let suppressor = KeySuppressor()
     var suppressing = false
 
+    // on-board settings (DPI, performance, lighting)
+    var page: Page = .buttons
+    var settings: DeviceSettings?
+    var leds: [LEDZone: LEDState] = [:]
+    var ledZone: LEDZone = .all
+    var configError: String?
+    var configStatus: String?
+    @ObservationIgnored let config = SpathaConfig()
+    @ObservationIgnored private let configQueue = DispatchQueue(label: "com.nofriction.spatha.config-ops")
+    @ObservationIgnored private var saveWork: DispatchWorkItem?
+    @ObservationIgnored private var ledWork: DispatchWorkItem?
+
     @ObservationIgnored private var monitor: InputMonitor?
     @ObservationIgnored private let remapper: Remapper
     @ObservationIgnored private var permTimer: Timer?
@@ -159,6 +176,7 @@ final class AppModel {
         m.onEvent = { [weak self] ev in MainActor.assumeIsolated { self?.handle(ev) } }
         interfaces = m.start()
         monitor = m
+        loadConfig()
         appendLive("connect: " + interfaces.map { "\($0.name)=\($0.resultText)" }.joined(separator: ", ")
                    + " | canPost=\(Remapper.canPost) axTrusted=\(AXIsProcessTrusted())")
     }
@@ -242,6 +260,98 @@ final class AppModel {
     private func startSuppressor() {
         suppressing = suppressor.start()
         appendLive("key suppressor (hide F13–F20 from apps): \(suppressing ? "active" : "not permitted")")
+    }
+
+    // MARK: on-board settings
+
+    func loadConfig() {
+        let cfg = config
+        configQueue.async {
+            do {
+                let s = try cfg.readSettings()
+                var l: [LEDZone: LEDState] = [:]
+                for z in LEDZone.physical { l[z] = try cfg.readLED(z) }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.settings = s
+                    self.leds = l
+                    self.configError = nil
+                    if self.ledZone == .all, Set(l.values.map(\.mode)).count > 1 || Set(l.values.map { [$0.r, $0.g, $0.b] }).count > 1 {
+                        self.ledZone = .logo           // zones differ: start on a single zone
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async { [weak self] in self?.configError = error.localizedDescription }
+            }
+        }
+    }
+
+    /// Runs a write on the config queue, then saves to the mouse shortly after the last change.
+    private func apply(_ op: @escaping (SpathaConfig) throws -> Void) {
+        let cfg = config
+        configStatus = "Applying…"
+        configQueue.async {
+            do {
+                try op(cfg)
+                DispatchQueue.main.async { [weak self] in self?.configError = nil; self?.scheduleSave() }
+            } catch {
+                DispatchQueue.main.async { [weak self] in
+                    self?.configError = error.localizedDescription
+                    self?.configStatus = nil
+                    self?.loadConfig()                 // show what the mouse really has
+                }
+            }
+        }
+    }
+
+    private func scheduleSave() {
+        saveWork?.cancel()
+        let cfg = config
+        let work = DispatchWorkItem { [weak self] in
+            self?.configQueue.async {
+                let ok = (try? cfg.save()) != nil
+                DispatchQueue.main.async { self?.configStatus = ok ? "Saved to mouse" : "Couldn't save to mouse" }
+            }
+        }
+        saveWork = work
+        configStatus = "Applied, saving…"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    func setDPI(stage: Int, _ dpi: Int) {
+        guard settings != nil else { return }
+        let v = min(max((dpi + 25) / 50 * 50, SpathaConfig.dpiRange.lowerBound), SpathaConfig.dpiRange.upperBound)
+        settings?.dpi[stage] = v
+        apply { try $0.setDPI(stage: stage, dpi: v) }
+    }
+
+    /// Updates the shown value while dragging, without writing.
+    func previewDPI(stage: Int, _ dpi: Int) {
+        settings?.dpi[stage] = min(max((dpi + 25) / 50 * 50, 100), 19000)
+    }
+
+    func setPolling(_ hz: Int) { settings?.pollingHz = hz; apply { try $0.setPollingRate(hz) } }
+    func setDebounce(_ ms: Int) { settings?.debounceMs = ms; apply { try $0.setDebounce(ms) } }
+    func setSnapping(_ on: Bool) { settings?.angleSnapping = on; apply { try $0.setAngleSnapping(on) } }
+
+    /// The state shown for the selected zone ("All lights" shows the logo's).
+    var currentLED: LEDState? { leds[ledZone == .all ? .logo : ledZone] }
+
+    func selectZone(_ z: LEDZone) {
+        ledZone = z
+    }
+
+    /// Applies a lighting change to the selected zone. Coalesces rapid changes (colour wheel drags).
+    func setLED(_ change: (inout LEDState) -> Void) {
+        guard var state = currentLED else { return }
+        change(&state)
+        if let m = LEDMode(rawValue: state.mode), m.allZonesOnly { ledZone = .all }
+        let zone = ledZone
+        for z in (zone == .all ? LEDZone.physical : [zone]) { leds[z] = state }
+        ledWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.apply { try $0.setLED(zone, state) } }
+        ledWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
     }
 
     // MARK: windows & login
