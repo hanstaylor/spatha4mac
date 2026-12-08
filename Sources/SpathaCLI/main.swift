@@ -13,7 +13,7 @@ let args = Array(CommandLine.arguments.dropFirst())
 setvbuf(stdout, nil, _IOLBF, 0)
 
 func usage() -> Never {
-    print("usage: spatha-cli listen [s] | read | set-dpi <1-4> <dpi> | set-led <zone> <mode> <0-100> <rrggbb> | raw <cmd> [bytes] | save")
+    print("usage: spatha-cli listen [s] | read | set-dpi <1-4> <dpi> | set-led <zone> <mode> <0-100> <rrggbb> | raw <cmd> [bytes] | save | render-icon <out.png>")
     exit(1)
 }
 

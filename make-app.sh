@@ -1,18 +1,27 @@
 #!/bin/bash
-# Build Spatha.app. Signed with the Developer ID so macOS privacy grants
-# (Input Monitoring, Accessibility) survive rebuilds.
+# Build Spatha.app.
 #   ./make-app.sh            build into build/Spatha.app
 #   ./make-app.sh --install  also install to /Applications (quits and relaunches a running copy)
+#
+# Signing: set IDENTITY to a "Developer ID Application" or "Apple Development" certificate in
+# your keychain (`security find-identity -v -p codesigning`). With a stable identity, macOS keeps
+# the Input Monitoring / Accessibility grants across rebuilds. Without one the app is signed
+# ad hoc, which works but macOS may ask for those permissions again after each rebuild.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 VERSION="${VERSION:-0.2.0}"
 BUILD="${BUILD:-2}"
 IDENTITY="${IDENTITY:-Developer ID Application: No Friction Pty Ltd (Y9K9J83L6L)}"
+if [[ "$IDENTITY" != "-" ]] && ! security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$IDENTITY\""; then
+  echo "note: signing identity \"$IDENTITY\" not found; signing ad hoc (set IDENTITY to use your own)"
+  IDENTITY="-"
+fi
 APP="build/Spatha.app"
 AGENT="com.nofriction.spatha.agent"
 
-swift build -c release --product Spatha 2>&1 | grep -E "error|Build" || true
+command -v swift >/dev/null || { echo "error: Swift not found. Install Xcode or the Command Line Tools (xcode-select --install)."; exit 1; }
+swift build -c release --product Spatha
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/LaunchAgents"
 cp .build/release/Spatha "$APP/Contents/MacOS/Spatha"
@@ -57,7 +66,7 @@ cat > "$APP/Contents/Library/LaunchAgents/$AGENT.plist" <<EOF
 </plist>
 EOF
 
-codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP"
+codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP" 2>&1 | grep -v "replacing existing signature" || true
 codesign --verify --strict "$APP" && echo "signed: $APP ($VERSION/$BUILD)"
 
 if [[ "${1:-}" == "--install" ]]; then

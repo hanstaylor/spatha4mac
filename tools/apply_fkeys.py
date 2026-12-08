@@ -1,6 +1,6 @@
 """Bind the 8 non-standard buttons to F13-F20 (one at a time, read-back verified).
 
-No SAVE is sent. Original Windows config: snapshots/windows-config-profile0.json.
+No SAVE is sent. Original Windows config: ../snapshots/windows-config-profile0.json.
 """
 import sys
 
