@@ -148,7 +148,7 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(systemName: model.remapEnabled ? "computermouse.fill" : "computermouse")
+        Image(nsImage: SpathaArt.menuBarImage(filled: model.remapEnabled))
             .onAppear {
                 model.openWindowAction = openWindow
                 if !Launch.background { model.show("main") }

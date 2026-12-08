@@ -69,7 +69,7 @@ struct ShortcutRecorder: View {
                 } label: {
                     Group {
                         if recording {
-                            let g = KeyCodes.glyphs(cgFlags(model.liveFlags))
+                            let g = KeyCodes.glyphs(model.liveFlags)
                             Text(g.isEmpty ? "Type a shortcut…" : g + "…").foregroundStyle(Color.accentColor)
                         } else if case .keys = action {
                             Text(action.display).font(.system(size: 20, weight: .medium, design: .rounded))
@@ -94,7 +94,7 @@ struct ShortcutRecorder: View {
                 }
             }
             Text(recording ? "Press the keys now. Esc cancels."
-                           : "Click, then press the shortcut. ⌘Tab and ⌘Space are taken by macOS, use System for those.")
+                           : "Click, then press the shortcut. System shortcuts like ⌘Tab work too.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

@@ -16,6 +16,8 @@ swift build -c release --product Spatha 2>&1 | grep -E "error|Build" || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/LaunchAgents"
 cp .build/release/Spatha "$APP/Contents/MacOS/Spatha"
+[[ -f icon/AppIcon.icns ]] || ./icon/make-icns.sh
+cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -26,6 +28,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleName</key><string>Spatha</string>
   <key>CFBundleDisplayName</key><string>Spatha</string>
   <key>CFBundleExecutable</key><string>Spatha</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD}</string>

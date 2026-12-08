@@ -100,13 +100,12 @@ struct TopView: View {
         ZStack {
             Self.body.fill(Color.primary.opacity(0.05))
             Self.body.stroke(Color.primary.opacity(0.28), lineWidth: 1)
-            // non-button detail: wheel slot, thumb rest, right-side panel seam, ROG logo
+            // non-button detail: wheel slot, thumb rest, right-side panel seam
             Box(c: Self.p(109, 66), w: 26, h: 116, r: 7).fill(Color.primary.opacity(0.06))
             Self.thumbRest.fill(Color.primary.opacity(0.04))
             Self.thumbRest.stroke(Color.primary.opacity(0.15), lineWidth: 1)
             Path { p in p.move(to: Self.p(171, 136)); p.addLine(to: Self.p(184, 218)) }
                 .stroke(Color.primary.opacity(0.15), lineWidth: 1)
-            Text("ROG").font(.system(size: 9, weight: .heavy)).foregroundStyle(.tertiary).position(x: 106, y: 278)
 
             ButtonView(id: "left", label: "", shape: Self.leftButton, labelAt: Self.leftButton.centroid)
             ButtonView(id: "right", label: "", shape: Self.rightButton, labelAt: Self.rightButton.centroid)

@@ -43,7 +43,7 @@ public enum LEDZone: Int, CaseIterable, Identifiable, Sendable {
     public var id: Int { rawValue }
     public var title: String {
         switch self {
-        case .logo: return "ROG logo"
+        case .logo: return "Logo"
         case .wheel: return "Scroll wheel"
         case .side: return "Thumb buttons"
         case .all: return "All lights"

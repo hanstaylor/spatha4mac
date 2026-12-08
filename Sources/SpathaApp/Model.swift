@@ -94,8 +94,9 @@ final class AppModel {
 
     // shortcut recording
     var recordingKey: String?
-    var liveFlags: NSEvent.ModifierFlags = []
+    var liveFlags: CGEventFlags = []
     @ObservationIgnored private var recMonitor: Any?
+    @ObservationIgnored private var capture: ShortcutCapture?
 
     // button check (diagnostics)
     var wizardActive = false
@@ -384,36 +385,49 @@ final class AppModel {
 
     // MARK: shortcut recording
 
+    /// Records at the HID level so reserved shortcuts (⌘Tab, ⌘Space, ⌃↑…) are captured
+    /// instead of firing. Falls back to an in-window monitor if the event tap is refused.
     func startRecording() {
         stopRecording()
         recordingKey = selectedKey
         liveFlags = []
-        recMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] e in
-            MainActor.assumeIsolated { self?.record(e) ?? e }
+        let cap = ShortcutCapture()
+        cap.onFlags = { [weak self] f in MainActor.assumeIsolated { self?.liveFlags = f } }
+        cap.onKey = { [weak self] code, f in
+            // finish after the tap callback returns
+            DispatchQueue.main.async { self?.record(code, f) }
+        }
+        if cap.start() {
+            capture = cap
+        } else {
+            recMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] e in
+                MainActor.assumeIsolated {
+                    guard let self else { return e }
+                    let f = cgFlags(e.modifierFlags)
+                    if e.type == .flagsChanged { self.liveFlags = f; return e }
+                    self.record(e.keyCode, f)
+                    return nil
+                }
+            }
         }
     }
 
     func stopRecording() {
+        capture?.stop()
+        capture = nil
         if let m = recMonitor { NSEvent.removeMonitor(m) }
         recMonitor = nil
         recordingKey = nil
         liveFlags = []
     }
 
-    private func record(_ e: NSEvent) -> NSEvent? {
-        let mods = e.modifierFlags.intersection([.command, .option, .control, .shift])
-        if e.type == .flagsChanged { liveFlags = mods; return e }
-        if e.keyCode == 53 && mods.isEmpty { stopRecording(); return nil }               // Esc cancels
-        if KeyCodes.fkeyCodes[12...19].contains(e.keyCode) { return nil }               // the Spatha's own F13–F20
-        var flags: CGEventFlags = []
-        if mods.contains(.command) { flags.insert(.maskCommand) }
-        if mods.contains(.option) { flags.insert(.maskAlternate) }
-        if mods.contains(.control) { flags.insert(.maskControl) }
-        if mods.contains(.shift) { flags.insert(.maskShift) }
-        setAction(.keys(e.keyCode, flags))
+    private func record(_ code: CGKeyCode, _ flags: CGEventFlags) {
+        guard recordingKey != nil else { return }
+        if code == 53 && flags.isEmpty { stopRecording(); return }                 // Esc cancels
+        if KeyCodes.fkeyCodes[12...19].contains(code) { return }                    // the Spatha's own F13–F20
+        setAction(.keys(code, flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])))
         editorType = .shortcut
         stopRecording()
-        return nil
     }
 
     // MARK: button check

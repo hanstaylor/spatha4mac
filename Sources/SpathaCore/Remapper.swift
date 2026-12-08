@@ -350,6 +350,71 @@ public final class KeySuppressor {
     }
 }
 
+// MARK: - Shortcut capture
+
+/// Captures one shortcut at the HID level while recording, before macOS acts on reserved
+/// combinations like ⌘Tab, ⌘Space or ⌃↑, and swallows the key so nothing else fires.
+/// Modifier changes pass through untouched (swallowing them could leave modifiers stuck).
+public final class ShortcutCapture {
+    public var onFlags: ((CGEventFlags) -> Void)?
+    public var onKey: ((CGKeyCode, CGEventFlags) -> Void)?
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+    private var swallowUp: Set<Int64> = []
+
+    public init() {}
+
+    @discardableResult
+    public func start() -> Bool {
+        stop()
+        let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
+        let mask = types.reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: mask, callback: { _, type, event, ctx in
+            guard let ctx else { return Unmanaged.passUnretained(event) }
+            return Unmanaged<ShortcutCapture>.fromOpaque(ctx).takeUnretainedValue().handle(type, event)
+        }, userInfo: ctx) else { return false }
+        tap = t
+        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: t, enable: true)
+        return true
+    }
+
+    public func stop() {
+        if let t = tap { CGEvent.tapEnable(tap: t, enable: false) }
+        if let s = source { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes) }
+        tap = nil
+        source = nil
+    }
+
+    deinit { stop() }
+
+    private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
+            return Unmanaged.passUnretained(event)
+        }
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        let mods = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
+        switch type {
+        case .flagsChanged:
+            onFlags?(mods)
+            return Unmanaged.passUnretained(event)
+        case .keyDown:
+            if KeySuppressor.codes.contains(code) { return Unmanaged.passUnretained(event) }   // the Spatha's own keys
+            swallowUp.insert(code)
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { onKey?(CGKeyCode(code), mods) }
+            return nil
+        case .keyUp:
+            return swallowUp.remove(code) != nil ? nil : Unmanaged.passUnretained(event)
+        default:
+            return Unmanaged.passUnretained(event)
+        }
+    }
+}
+
 // MARK: - Remapper
 
 /// Turns the mouse's F13–F24 presses into real Mac actions by posting events.

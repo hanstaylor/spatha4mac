@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SpathaCore
 
@@ -19,6 +20,28 @@ func usage() -> Never {
 func hex(_ b: [UInt8], _ n: Int = 20) -> String { b.prefix(n).map { String(format: "%02x", $0) }.joined(separator: " ") }
 
 guard let cmd = args.first else { usage() }
+
+// spatha-cli render-icon <out.png> [menubar.png]: app icon (and a menu bar preview) from SpathaArt
+if cmd == "render-icon" {
+    guard args.count >= 2, let png = SpathaArt.appIconPNG() else { usage() }
+    try! png.write(to: URL(fileURLWithPath: args[1]))
+    if args.count >= 3 {
+        // preview: both menu bar states at 8x, black on white
+        let imgs = [SpathaArt.menuBarImage(filled: true), SpathaArt.menuBarImage(filled: false)]
+        let sz = imgs[0].size, k: CGFloat = 8
+        let out = NSImage(size: NSSize(width: (sz.width * 2 + 6) * k, height: sz.height * k))
+        out.lockFocus()
+        NSColor.white.setFill(); NSRect(origin: .zero, size: out.size).fill()
+        for (i, im) in imgs.enumerated() {
+            im.draw(in: NSRect(x: CGFloat(i) * (sz.width + 6) * k, y: 0, width: sz.width * k, height: sz.height * k))
+        }
+        out.unlockFocus()
+        let rep = NSBitmapImageRep(data: out.tiffRepresentation!)!
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: args[2]))
+    }
+    print("wrote \(args[1])")
+    exit(0)
+}
 
 if cmd == "listen" {
     let seconds = args.count > 1 ? Double(args[1]) ?? 30 : 30
