@@ -121,7 +121,7 @@ final class AppModel {
     var suppressing = false
 
     // on-board settings (DPI, performance, lighting)
-    var page: Page = .buttons
+    var page: Page = .buttons { didSet { if page != .buttons { stopRecording() } } }
     var settings: DeviceSettings?
     var leds: [LEDZone: LEDState] = [:]
     var ledZone: LEDZone = .all
@@ -156,6 +156,13 @@ final class AppModel {
         startSuppressor()
         select("side1")
         connect()
+        // a recorder left armed would keep button actions paused; cancel it when the user leaves
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopRecording() }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopRecording() }
+        }
         let w = DeviceWatcher()
         w.onChange = { [weak self] in MainActor.assumeIsolated { self?.connect() } }
         watcher = w
