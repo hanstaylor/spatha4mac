@@ -309,6 +309,49 @@ public struct ActionConfig: Codable, Equatable {
     public mutating func set(_ action: ButtonAction, for key: String) { actions[key] = action.text }
 }
 
+// MARK: - Key suppressor
+
+/// Swallows F13–F20 system-wide so apps never see the mouse's raw button keys (Excel, for one,
+/// types them as a "?" box). Spatha reads the presses straight from the HID device, so it still
+/// gets them. Macs have no physical F13–F20, so in practice only the Spatha sends these.
+public final class KeySuppressor {
+    public static let codes: Set<Int64> = Set(KeyCodes.fkeyCodes[12...19].map { Int64($0) })
+
+    public var enabled = true
+    public private(set) var active = false
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+
+    public init() {}
+
+    /// Installs the event tap. Needs Accessibility / Input Monitoring; returns false if refused.
+    @discardableResult
+    public func start() -> Bool {
+        guard tap == nil else { return active }
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: mask, callback: { _, type, event, ctx in
+            guard let ctx else { return Unmanaged.passUnretained(event) }
+            let me = Unmanaged<KeySuppressor>.fromOpaque(ctx).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = me.tap { CGEvent.tapEnable(tap: tap, enable: true) }
+                return Unmanaged.passUnretained(event)
+            }
+            if me.enabled, KeySuppressor.codes.contains(event.getIntegerValueField(.keyboardEventKeycode)) {
+                return nil
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: ctx) else { return false }
+        tap = t
+        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: t, enable: true)
+        active = true
+        return true
+    }
+}
+
 // MARK: - Remapper
 
 /// Turns the mouse's F13–F24 presses into real Mac actions by posting events.

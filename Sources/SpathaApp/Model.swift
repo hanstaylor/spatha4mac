@@ -103,11 +103,17 @@ final class AppModel {
 
     // background / menu bar
     var remapEnabled = UserDefaults.standard.object(forKey: "remapEnabled") as? Bool ?? true {
-        didSet { remapper.enabled = remapEnabled; UserDefaults.standard.set(remapEnabled, forKey: "remapEnabled") }
+        didSet {
+            remapper.enabled = remapEnabled
+            suppressor.enabled = remapEnabled
+            UserDefaults.standard.set(remapEnabled, forKey: "remapEnabled")
+        }
     }
     var loginStatus: SMAppService.Status = Login.service.status
     @ObservationIgnored var openWindowAction: OpenWindowAction?
     @ObservationIgnored private var watcher: DeviceWatcher?
+    @ObservationIgnored private let suppressor = KeySuppressor()
+    var suppressing = false
 
     @ObservationIgnored private var monitor: InputMonitor?
     @ObservationIgnored private let remapper: Remapper
@@ -129,6 +135,8 @@ final class AppModel {
             }
         }
         remapper.enabled = remapEnabled
+        suppressor.enabled = remapEnabled
+        startSuppressor()
         select("side1")
         connect()
         let w = DeviceWatcher()
@@ -137,6 +145,7 @@ final class AppModel {
         permTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.canPost = Remapper.canPost
+                if self?.suppressing == false { self?.startSuppressor() }   // retry once permission arrives
                 self?.loginStatus = Login.service.status
             }
         }
@@ -228,6 +237,11 @@ final class AppModel {
 
     func openInputMonitoring() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
+    }
+
+    private func startSuppressor() {
+        suppressing = suppressor.start()
+        appendLive("key suppressor (hide F13–F20 from apps): \(suppressing ? "active" : "not permitted")")
     }
 
     // MARK: windows & login
