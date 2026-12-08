@@ -1,0 +1,117 @@
+{
+  "transport": "dongle",
+  "profile": {
+    "profile": 0,
+    "dpi_preset": 3,
+    "firmware_primary": "17.145.41",
+    "firmware_secondary": "1.0.34"
+  },
+  "settings": {
+    "dpi": [
+      800,
+      1600,
+      3200,
+      6400
+    ],
+    "polling_hz": 1000,
+    "debounce_ms": 8,
+    "angle_snapping": false,
+    "raw": "12 04 00 00 0f 00 1f 00 3f 00 7f 00 03 00 01 00 00 00 00 00"
+  },
+  "buttons": [
+    {
+      "button": "left",
+      "code": "f0",
+      "action": "f0",
+      "type": 1,
+      "desc": "left click"
+    },
+    {
+      "button": "right",
+      "code": "f1",
+      "action": "f1",
+      "type": 1,
+      "desc": "right click"
+    },
+    {
+      "button": "middle",
+      "code": "f2",
+      "action": "f2",
+      "type": 1,
+      "desc": "middle click"
+    },
+    {
+      "button": "back (left side)",
+      "code": "e4",
+      "action": "e4",
+      "type": 1,
+      "desc": "back"
+    },
+    {
+      "button": "forward (left side)",
+      "code": "e5",
+      "action": "e5",
+      "type": 1,
+      "desc": "forward"
+    },
+    {
+      "button": "DPI",
+      "code": "e6",
+      "action": "e6",
+      "type": 1,
+      "desc": "DPI cycle"
+    },
+    {
+      "button": "wheel up",
+      "code": "e8",
+      "action": "e8",
+      "type": 1,
+      "desc": "wheel up"
+    },
+    {
+      "button": "wheel down",
+      "code": "e9",
+      "action": "e9",
+      "type": 1,
+      "desc": "wheel down"
+    }
+  ],
+  "extra_buttons_raw": [
+    {
+      "slot": 0,
+      "action": "ff",
+      "type": 1
+    },
+    {
+      "slot": 1,
+      "action": "ff",
+      "type": 1
+    },
+    {
+      "slot": 2,
+      "action": "46",
+      "type": 0
+    },
+    {
+      "slot": 3,
+      "action": "ff",
+      "type": 1
+    },
+    {
+      "slot": 4,
+      "action": "48",
+      "type": 0
+    },
+    {
+      "slot": 5,
+      "action": "47",
+      "type": 0
+    }
+  ],
+  "led": {
+    "mode": "rainbow wave",
+    "brightness_pct": 50,
+    "rgb": "#ff0000",
+    "raw": "12 03 00 00 03 32 ff 00 00 00 01 00 07 00 00 00"
+  }
+}
