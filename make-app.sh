@@ -15,8 +15,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${VERSION:-0.3.0}"
-BUILD="${BUILD:-3}"
+VERSION="${VERSION:-0.3.1}"
+BUILD="${BUILD:-4}"
 IDENTITY="${IDENTITY:-Developer ID Application: No Friction Pty Ltd (Y9K9J83L6L)}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-ideation-notary}"
 MODE="${1:-}"
