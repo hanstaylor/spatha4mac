@@ -73,6 +73,12 @@ struct ContentView: View {
             banner("Another app (likely Karabiner-Elements) is holding the mouse's keyboard interface. Quit it, then reconnect.",
                    button: "Reconnect") { model.connect() }
         }
+        if model.connected && !model.unprogrammed.isEmpty {
+            banner(model.unprogrammed.count == SpathaConfig.fkeyPlan.count
+                   ? "The mouse's extra buttons aren't set up for spatha4mac yet. Setting up replaces what they do now (e.g. from Armoury Crate) and saves it to the mouse."
+                   : "Some buttons aren't set up for spatha4mac (\(model.unprogrammed.joined(separator: ", "))). Setting up replaces what they do now and saves it to the mouse.",
+                   button: model.settingUp ? "Setting up…" : "Set up buttons") { if !model.settingUp { model.setUpButtons() } }
+        }
         if !model.canPost {
             banner("spatha4mac needs Accessibility permission to run shortcuts and commands.",
                    button: "Open Accessibility") { model.requestAccessibility() }

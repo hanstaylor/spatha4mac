@@ -2,6 +2,11 @@
 # Build spatha4mac.app.
 #   ./make-app.sh            build into build/spatha4mac.app
 #   ./make-app.sh --install  also install to /Applications (quits and relaunches a running copy)
+#   ./make-app.sh --dist     release build: universal (Apple silicon + Intel), Developer ID signed,
+#                            notarized and stapled, zipped to dist/spatha4mac-<version>.zip
+#
+# --dist needs a "Developer ID Application" certificate and notarytool credentials stored in the
+# keychain (xcrun notarytool store-credentials <profile> ...); set NOTARY_PROFILE to that profile.
 #
 # Signing: set IDENTITY to a "Developer ID Application" or "Apple Development" certificate in
 # your keychain (`security find-identity -v -p codesigning`). With a stable identity, macOS keeps
@@ -10,21 +15,33 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${VERSION:-0.2.0}"
-BUILD="${BUILD:-2}"
+VERSION="${VERSION:-0.3.0}"
+BUILD="${BUILD:-3}"
 IDENTITY="${IDENTITY:-Developer ID Application: No Friction Pty Ltd (Y9K9J83L6L)}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-ideation-notary}"
+MODE="${1:-}"
 if [[ "$IDENTITY" != "-" ]] && ! security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$IDENTITY\""; then
+  [[ "$MODE" == "--dist" ]] && { echo "error: --dist needs the Developer ID identity \"$IDENTITY\" (set IDENTITY)"; exit 1; }
   echo "note: signing identity \"$IDENTITY\" not found; signing ad hoc (set IDENTITY to use your own)"
   IDENTITY="-"
+fi
+if [[ "$MODE" == "--dist" ]] && ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+  echo "error: notary profile \"$NOTARY_PROFILE\" not found or invalid (set NOTARY_PROFILE)"; exit 1
 fi
 APP="build/spatha4mac.app"
 AGENT="org.nofriction.spatha4mac.agent"
 
 command -v swift >/dev/null || { echo "error: Swift not found. Install Xcode or the Command Line Tools (xcode-select --install)."; exit 1; }
-swift build -c release --product spatha4mac
+if [[ "$MODE" == "--dist" ]]; then
+  swift build -c release --product spatha4mac --arch arm64 --arch x86_64
+  BIN="$(swift build -c release --product spatha4mac --arch arm64 --arch x86_64 --show-bin-path)/spatha4mac"
+else
+  swift build -c release --product spatha4mac
+  BIN=.build/release/spatha4mac
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/LaunchAgents"
-cp .build/release/spatha4mac "$APP/Contents/MacOS/spatha4mac"
+cp "$BIN" "$APP/Contents/MacOS/spatha4mac"
 [[ -f icon/AppIcon.icns ]] || ./icon/make-icns.sh
 cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
@@ -66,10 +83,26 @@ cat > "$APP/Contents/Library/LaunchAgents/$AGENT.plist" <<EOF
 </plist>
 EOF
 
-codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP" 2>&1 | grep -v "replacing existing signature" || true
+TIMESTAMP="--timestamp=none"
+[[ "$MODE" == "--dist" ]] && TIMESTAMP="--timestamp"      # notarization needs a secure timestamp
+codesign --force --options runtime $TIMESTAMP --sign "$IDENTITY" "$APP" 2>&1 | grep -v "replacing existing signature" || true
 codesign --verify --strict "$APP" && echo "signed: $APP ($VERSION/$BUILD)"
 
-if [[ "${1:-}" == "--install" ]]; then
+if [[ "$MODE" == "--dist" ]]; then
+  mkdir -p dist
+  ZIP="dist/spatha4mac-${VERSION}.zip"
+  rm -f "$ZIP"
+  ditto -c -k --norsrc --noextattr --noacl --keepParent "$APP" "$ZIP"
+  echo "submitting to Apple's notary service (usually 1-5 minutes)..."
+  xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$APP"
+  rm -f "$ZIP"
+  ditto -c -k --norsrc --noextattr --noacl --keepParent "$APP" "$ZIP"
+  spctl --assess --type execute --verbose=2 "$APP"
+  echo "release: $ZIP (signed, notarized, stapled)"
+fi
+
+if [[ "$MODE" == "--install" ]]; then
   DEST="/Applications/spatha4mac.app"
   pkill -x spatha4mac 2>/dev/null && sleep 1 || true
   # the app used to be Spatha.app (com.nofriction.spatha); remove it and its login agent

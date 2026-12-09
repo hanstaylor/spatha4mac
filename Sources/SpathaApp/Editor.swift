@@ -150,14 +150,41 @@ struct SystemPicker: View {
 struct MousePicker: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        Picker("", selection: Binding(
-            get: { if case .mouse(let n) = model.selectedAction { return n }; return 3 },
-            set: { model.setAction(.mouse($0)) })) {
-            Text("Back").tag(Int64(3))
-            Text("Forward").tag(Int64(4))
-            Text("Middle click").tag(Int64(2))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                tile(.mouse(3), "Back", "chevron.left")
+                tile(.mouse(4), "Forward", "chevron.right")
+                tile(.mouse(2), "Middle click", "circle.circle")
+            }
+            HStack(spacing: 6) {
+                tile(.sideScroll, "Side-scroll", "arrow.left.and.right")
+                tile(.gesture, "Gestures", "hand.draw")
+            }
+            Text(caption).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .pickerStyle(.segmented).labelsHidden()
+    }
+
+    private var caption: String {
+        switch model.selectedAction {
+        case .sideScroll: return "Hold this button and the scroll wheel scrolls sideways."
+        case .gesture: return "Hold this button and swipe the mouse once: ← → switch desktops, ↑ Mission Control, ↓ app windows."
+        default: return "Side-scroll and Gestures work while the button is held."
+        }
+    }
+
+    private func tile(_ action: ButtonAction, _ title: String, _ symbol: String) -> some View {
+        let on = model.selectedAction == action
+        return Button { model.setAction(action) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 15))
+                Text(title).font(.caption)
+            }
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.accentColor : Color.primary.opacity(0.05)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

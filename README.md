@@ -1,6 +1,8 @@
 # spatha4mac
 
-A native macOS app for the ASUS ROG Spatha X, replacing Armoury Crate (Windows only) and Karabiner-Elements.
+A shamelessly vibe coded native macOS app for the ASUS ROG Spatha X that allows configuring a variety of macros to the programmable buttons, editing DPI modes and setting RGB modes. I slapped this together for personal use but figured the 7 other people in the world who own the same mouse and also use macOS may benefit from my "work". Given the mostly unsupervised nature of the codebase, I make no warranties about this working or being safe. It might break, it might explode your computer, it might even do a kickflip. But hey, it does the job for me and it might do the job for you.
+
+I will update the codebase as I see fit, mostly driven by what I want out of my mouse.
 
 The mouse stores its bindings on-board. Each non-standard button is programmed to send a key macOS ignores (F13–F20), and spatha4mac, running in the menu bar, turns those into actions: keyboard shortcuts, macOS commands (Mission Control, desktops, screenshots, media), mouse back/forward, opening apps or running shell commands. It also sets the mouse's DPI stages, polling rate, button response, angle snapping and lighting.
 
@@ -13,7 +15,19 @@ Works over the 2.4 GHz dongle (`0b05:1979`) or cable (`0b05:1977`).
 
 > **Use at your own risk.** Spatha writes settings to the mouse's on-board memory using a reverse-engineered protocol. It has been tested on one Spatha X (firmware 17.145.41 / 1.0.34).
 
-## Build and install
+## Install
+
+Download the latest `spatha4mac-<version>.zip` from [Releases](https://github.com/hanstaylor/spatha4mac/releases), unzip it and move `spatha4mac.app` to Applications. Requires macOS 15 or later; runs on Apple silicon and Intel.
+
+On first run:
+
+1. Grant spatha4mac **Input Monitoring** (to read button presses) and **Accessibility** (to send shortcuts) in System Settings → Privacy & Security, then quit and reopen it.
+2. Click **Set up buttons** when the app offers it. This makes the eight extra buttons send F13–F20 and saves that to the mouse (it replaces whatever they did before, e.g. from Armoury Crate). It only needs doing once per mouse.
+3. Enable **Start at login** from the menu bar icon.
+
+Settings live in `~/Library/Application Support/spatha4mac/` (`actions.json` maps each F-key to an action).
+
+## Build from source
 
 Requires macOS 15+ and Xcode (or the Xcode Command Line Tools).
 
@@ -28,11 +42,9 @@ Requires macOS 15+ and Xcode (or the Xcode Command Line Tools).
 IDENTITY="Apple Development: Your Name (TEAMID)" ./make-app.sh --install
 ```
 
-On first run, grant spatha4mac **Input Monitoring** (to read button presses) and **Accessibility** (to send shortcuts) in System Settings → Privacy & Security. With ad-hoc signing macOS may ask again after a rebuild. Enable **Start at login** from the menu bar icon.
+With ad-hoc signing macOS may ask for the permissions again after a rebuild.
 
-Settings live in `~/Library/Application Support/spatha4mac/` (`actions.json` maps each F-key to an action).
-
-The mouse's buttons must first be programmed to send F13–F20 (once; it's stored on the mouse): `python3 tools/apply_fkeys.py` then `swift run spatha-cli save`.
+`./make-app.sh --dist` makes a release build (universal, Developer ID signed, notarized) in `dist/`. Button setup is also available from the command line: `swift run spatha-cli setup`.
 
 ## Layout
 
@@ -42,7 +54,7 @@ The mouse's buttons must first be programmed to send F13–F20 (once; it's store
 - `icon/`: app icon; `icon/make-icns.sh` regenerates it.
 - `tools/`: Python tools from bring-up (need `pip install hidapi`):
   - `spatha.py dump`: print the mouse's current config as JSON.
-  - `apply_fkeys.py`: program the F13–F20 bindings.
+  - `apply_fkeys.py`: program the F13–F20 bindings (the app's **Set up buttons** does the same).
   - `probe.py`, `write_test.py`: read-only probe and the first write test.
 - `snapshots/`: config snapshots, including the original Windows-made config.
 - `reference/libratbag/`: the libratbag ASUS driver this protocol was ported from (MIT, © 2021 Kyoken).

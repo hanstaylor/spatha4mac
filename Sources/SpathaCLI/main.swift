@@ -13,7 +13,7 @@ let args = Array(CommandLine.arguments.dropFirst())
 setvbuf(stdout, nil, _IOLBF, 0)
 
 func usage() -> Never {
-    print("usage: spatha-cli listen [s] | read | set-dpi <1-4> <dpi> | set-led <zone> <mode> <0-100> <rrggbb> | raw <cmd> [bytes] | save | render-icon <out.png>")
+    print("usage: spatha-cli listen [s] | read | set-dpi <1-4> <dpi> | set-led <zone> <mode> <0-100> <rrggbb> | raw <cmd> [bytes] | save | setup | render-icon <out.png>")
     exit(1)
 }
 
@@ -58,6 +58,13 @@ if cmd == "listen" {
 let cfg = SpathaConfig()
 do {
     switch cmd {
+    case "setup":
+        // bind the 8 extra buttons to F13–F20 and save (no-op if already done)
+        let missing = try cfg.unprogrammedButtons()
+        if missing.isEmpty { print("buttons already send F13–F20"); break }
+        print("programming: " + missing.joined(separator: ", "))
+        try cfg.programFKeys()
+        print("done, saved to the mouse")
     case "read":
         let s = try cfg.readSettings()
         print("dpi stages: \(s.dpi)  polling: \(s.pollingHz) Hz  debounce: \(s.debounceMs) ms  snapping: \(s.angleSnapping)")

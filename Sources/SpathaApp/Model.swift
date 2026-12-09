@@ -54,7 +54,7 @@ enum ActionType: String, CaseIterable, Identifiable {
         switch a {
         case .keys: self = .shortcut
         case .system: self = .system
-        case .mouse: self = .mouse
+        case .mouse, .sideScroll, .gesture: self = .mouse
         case .openApp: self = .app
         case .shell: self = .shell
         case .none: self = .none
@@ -111,6 +111,7 @@ final class AppModel {
     var remapEnabled = UserDefaults.standard.object(forKey: "remapEnabled") as? Bool ?? true {
         didSet {
             remapper.enabled = remapEnabled
+            if !remapEnabled { SideScroll.shared.held = false; GestureButton.shared.held = false }
             suppressor.enabled = remapEnabled
             UserDefaults.standard.set(remapEnabled, forKey: "remapEnabled")
         }
@@ -127,6 +128,9 @@ final class AppModel {
     var leds: [LEDZone: LEDState] = [:]
     var ledZone: LEDZone = .all
     var configError: String?
+    /// Extra buttons that don't send their F-key yet (fresh mouse, or reconfigured in Armoury Crate).
+    var unprogrammed: [String] = []
+    var settingUp = false
     var configStatus: String?
     @ObservationIgnored let config = SpathaConfig()
     @ObservationIgnored private let configQueue = DispatchQueue(label: "org.nofriction.spatha4mac.config-ops")
@@ -279,8 +283,10 @@ final class AppModel {
                 let s = try cfg.readSettings()
                 var l: [LEDZone: LEDState] = [:]
                 for z in LEDZone.physical { l[z] = try cfg.readLED(z) }
+                let missing = (try? cfg.unprogrammedButtons()) ?? []
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
+                    self.unprogrammed = missing
                     self.settings = s
                     self.leds = l
                     self.configError = nil
@@ -324,6 +330,22 @@ final class AppModel {
         saveWork = work
         configStatus = "Applied, saving…"
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    /// One-time setup: make the extra buttons send F13–F20 and save that to the mouse.
+    func setUpButtons() {
+        let cfg = config
+        settingUp = true
+        configQueue.async {
+            let result = Result { try cfg.programFKeys() }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.settingUp = false
+                if case .failure(let e) = result { self.configError = e.localizedDescription }
+                self.appendLive("button setup: " + (result.isSuccess ? "ok" : "failed"))
+                self.loadConfig()
+            }
+        }
     }
 
     func setDPI(stage: Int, _ dpi: Int) {
@@ -533,4 +555,8 @@ final class AppModel {
         if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(data); try? h.close() }
         else { try? data.write(to: url) }
     }
+}
+
+extension Result {
+    var isSuccess: Bool { if case .success = self { return true }; return false }
 }

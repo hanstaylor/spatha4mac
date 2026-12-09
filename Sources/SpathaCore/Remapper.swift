@@ -133,6 +133,8 @@ public enum ButtonAction: Equatable, Sendable {
     case none
     case keys(CGKeyCode, CGEventFlags)       // keyboard shortcut, e.g. ⌘C
     case mouse(Int64)                        // CG mouse button number: 2 = middle, 3 = back, 4 = forward
+    case sideScroll                          // while held, the wheel scrolls sideways
+    case gesture                             // hold and swipe: ←/→ desktops, ↑ Mission Control, ↓ app windows
     case system(SystemCommand)
     case openApp(String)                     // path to .app
     case shell(String)
@@ -152,6 +154,8 @@ public enum ButtonAction: Equatable, Sendable {
         case "mouse:back": self = .mouse(3); return
         case "mouse:forward": self = .mouse(4); return
         case "mouse:middle": self = .mouse(2); return
+        case "mouse:sidescroll": self = .sideScroll; return
+        case "mouse:gesture": self = .gesture; return
         default: break
         }
         var flags: CGEventFlags = []
@@ -179,6 +183,8 @@ public enum ButtonAction: Equatable, Sendable {
         case .mouse(3): return "mouse:back"
         case .mouse(4): return "mouse:forward"
         case .mouse(let n): return "mouse:\(n)"
+        case .sideScroll: return "mouse:sidescroll"
+        case .gesture: return "mouse:gesture"
         case .system(let c): return "system:\(c.rawValue)"
         case .openApp(let p): return "app:\(p)"
         case .shell(let s): return "shell:\(s)"
@@ -201,6 +207,8 @@ public enum ButtonAction: Equatable, Sendable {
         case .mouse(3): return "Back"
         case .mouse(4): return "Forward"
         case .mouse(let n): return "Mouse \(n)"
+        case .sideScroll: return "Hold to side-scroll"
+        case .gesture: return "Gesture button"
         case .system(let c): return c.title
         case .openApp(let p): return FileManager.default.displayName(atPath: p).replacingOccurrences(of: ".app", with: "")
         case .shell(let s): return s.isEmpty ? "Shell command" : s
@@ -212,6 +220,8 @@ public enum ButtonAction: Equatable, Sendable {
         switch self {
         case .none: return "circle.dashed"
         case .mouse: return "computermouse"
+        case .sideScroll: return "arrow.left.and.right"
+        case .gesture: return "hand.draw"
         case .system(let c): return c.symbol
         case .openApp: return "app"
         case .shell: return "terminal"
@@ -349,6 +359,145 @@ public final class KeySuppressor {
     }
 }
 
+// MARK: - Side scroll
+
+/// While a "hold to side-scroll" button is held, turns vertical wheel scrolling into horizontal
+/// scrolling (same direction mapping as Shift-scroll). Rewrites the wheel events in place via a
+/// session event tap, so it works in every app and leaves Shift and clicks alone.
+public final class SideScroll {
+    public static let shared = SideScroll()
+
+    /// Set by the remapper on button down / up.
+    public var held = false {
+        didSet { if held { start() } }
+    }
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+
+    private init() {}
+
+    @discardableResult
+    public func start() -> Bool {
+        if tap != nil { return true }
+        let mask = CGEventMask(1 << CGEventType.scrollWheel.rawValue)
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: mask, callback: { _, type, event, ctx in
+            guard let ctx else { return Unmanaged.passUnretained(event) }
+            let me = Unmanaged<SideScroll>.fromOpaque(ctx).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = me.tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            } else if type == .scrollWheel, me.held {
+                SideScroll.rotate(event)
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: ctx) else { return false }
+        tap = t
+        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: t, enable: true)
+        return true
+    }
+
+    /// Moves the vertical deltas to the horizontal axis (line, fixed-point and pixel forms).
+    static func rotate(_ e: CGEvent) {
+        let line = e.getIntegerValueField(.scrollWheelEventDeltaAxis1)
+        let fixed = e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)
+        let point = e.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
+        guard line != 0 || fixed != 0 || point != 0 else { return }
+        e.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: line)
+        e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: fixed)
+        e.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: point)
+        e.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
+        e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
+        e.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 0)
+    }
+}
+
+// MARK: - Gesture button
+
+/// Logitech-style gesture button: while held, the cursor stays put and a mouse swipe runs a
+/// command — left/right switch desktops, up opens Mission Control, down shows the app's windows.
+/// One swipe per press, like Logitech's: further movement is ignored until the button is released.
+public final class GestureButton {
+    public enum Direction: String, Sendable { case left, right, up, down }
+
+    public static let shared = GestureButton()
+    /// Movement (in mouse deltas) needed to count as a swipe.
+    public var threshold: Double = 220
+
+    public var held = false {
+        didSet { guard held != oldValue else { return }; held ? begin() : end() }
+    }
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+    private var dx = 0.0, dy = 0.0
+    private var fired = false
+    private var safety: DispatchWorkItem?
+
+    private init() {}
+
+    public static func command(for d: Direction) -> SystemCommand {
+        switch d {
+        case .left: return .spaceLeft
+        case .right: return .spaceRight
+        case .up: return .missionControl
+        case .down: return .appWindows
+        }
+    }
+
+    private func begin() {
+        installTap()
+        dx = 0; dy = 0; fired = false
+        CGAssociateMouseAndMouseCursorPosition(0)        // freeze the cursor; deltas still arrive
+        // never leave the cursor frozen if the button-up is lost (sleep, disconnect)
+        let work = DispatchWorkItem { [weak self] in self?.held = false }
+        safety = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+    }
+
+    private func end() {
+        safety?.cancel(); safety = nil
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
+    private func installTap() {
+        guard tap == nil else { return }
+        let types: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        let mask = types.reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
+                                        eventsOfInterest: mask, callback: { _, type, event, ctx in
+            guard let ctx else { return Unmanaged.passUnretained(event) }
+            let me = Unmanaged<GestureButton>.fromOpaque(ctx).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = me.tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            } else if me.held {
+                me.moved(Double(event.getIntegerValueField(.mouseEventDeltaX)),
+                         Double(event.getIntegerValueField(.mouseEventDeltaY)))
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: ctx) else { return }
+        tap = t
+        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: t, enable: true)
+    }
+
+    private func moved(_ x: Double, _ y: Double) {
+        guard !fired else { return }
+        dx += x; dy += y
+        let d: Direction
+        if abs(dx) >= threshold, abs(dx) > abs(dy) * 1.5 { d = dx > 0 ? .right : .left }
+        else if abs(dy) >= threshold, abs(dy) > abs(dx) * 1.5 { d = dy > 0 ? .down : .up }
+        else { return }
+        fired = true
+        let c = GestureButton.command(for: d)
+        Remapper.perform(.system(c), down: true)
+        Remapper.perform(.system(c), down: false)
+    }
+}
+
 // MARK: - Shortcut capture
 
 /// Captures one shortcut at the HID level while recording, before macOS acts on reserved
@@ -457,6 +606,10 @@ public final class Remapper {
             postKey(code, flags, down)
         case .mouse(let button):
             postMouse(button, down)
+        case .sideScroll:
+            SideScroll.shared.held = down
+        case .gesture:
+            GestureButton.shared.held = down
         case .system(let c):
             switch c.kind {
             case .keys(let code, let flags): postKey(code, flags, down)

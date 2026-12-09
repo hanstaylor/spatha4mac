@@ -2,7 +2,7 @@ import Foundation
 import IOKit.hid
 
 public enum SpathaConfigError: LocalizedError {
-    case notFound, asleep, noResponse(UInt16), writeFailed(Int32)
+    case notFound, asleep, noResponse(UInt16), writeFailed(Int32), verifyFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -10,6 +10,7 @@ public enum SpathaConfigError: LocalizedError {
         case .asleep: return "The mouse rejected that (or is asleep). Move it and try again."
         case .noResponse(let c): return String(format: "No response from the mouse (command 0x%04x).", c)
         case .writeFailed(let r): return String(format: "Couldn't send to the mouse (0x%08x).", UInt32(bitPattern: r))
+        case .verifyFailed(let b): return "The mouse didn't take the new binding for: \(b)."
         }
     }
 }
@@ -238,4 +239,33 @@ public final class SpathaConfig: @unchecked Sendable {
     }
 
     public func save() throws { _ = try query(0x0350) }
+
+    // MARK: button setup
+
+    /// The eight extra buttons and the F-keys spatha4mac expects them to send:
+    /// ASUS source code, where its binding shows up in GET_BUTTONS (group, slot), HID key usage.
+    public static let fkeyPlan: [(name: String, src: UInt8, group: Int, slot: Int, key: UInt8)] = [
+        ("Thumb 1", 0xEC, 1, 2, 0x68), ("Thumb 2", 0xEF, 1, 5, 0x69),     // F13, F14
+        ("Thumb 3", 0xEB, 1, 1, 0x6A), ("Thumb 4", 0xEE, 1, 4, 0x6B),     // F15, F16
+        ("Thumb 5", 0xEA, 1, 0, 0x6C), ("Thumb 6", 0xED, 1, 3, 0x6D),     // F17, F18
+        ("Top front", 0xE5, 0, 4, 0x6E), ("Top back", 0xE4, 0, 3, 0x6F),  // F19, F20
+    ]
+
+    /// Buttons from `fkeyPlan` that don't currently send their F-key.
+    public func unprogrammedButtons() throws -> [String] {
+        let groups = [try query(0x0512, [0]), try query(0x0512, [1])]
+        return Self.fkeyPlan.filter { b in
+            let r = groups[b.group]
+            return !(r[4 + 2 * b.slot] == b.key && r[5 + 2 * b.slot] == 0)
+        }.map(\.name)
+    }
+
+    /// Binds the eight extra buttons to F13–F20 (replacing whatever they did before),
+    /// verifies the result and saves it to the mouse's memory.
+    public func programFKeys() throws {
+        for b in Self.fkeyPlan { _ = try query(0x2151, [0, 0, b.src, 1, b.key, 0]) }
+        let left = try unprogrammedButtons()
+        guard left.isEmpty else { throw SpathaConfigError.verifyFailed(left.joined(separator: ", ")) }
+        try save()
+    }
 }
