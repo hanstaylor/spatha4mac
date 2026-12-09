@@ -15,8 +15,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${VERSION:-0.3.1}"
-BUILD="${BUILD:-4}"
+VERSION="${VERSION:-0.3.2}"
+BUILD="${BUILD:-5}"
 IDENTITY="${IDENTITY:-Developer ID Application: No Friction Pty Ltd (Y9K9J83L6L)}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-ideation-notary}"
 MODE="${1:-}"
@@ -44,6 +44,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Library/
 cp "$BIN" "$APP/Contents/MacOS/spatha4mac"
 [[ -f icon/AppIcon.icns ]] || ./icon/make-icns.sh
 cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

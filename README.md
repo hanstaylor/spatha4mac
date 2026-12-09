@@ -61,7 +61,7 @@ With ad-hoc signing macOS may ask for the permissions again after a rebuild.
   - `apply_fkeys.py`: program the F13–F20 bindings (the app's **Set up buttons** does the same).
   - `probe.py`, `write_test.py`: read-only probe and the first write test.
 - `snapshots/`: config snapshots, including the original Windows-made config.
-- `reference/libratbag/`: the libratbag ASUS driver this protocol was ported from (MIT, © 2021 Kyoken).
+- `reference/libratbag/`: the libratbag ASUS driver this protocol was ported from (MIT, © 2021 Kyoken; libratbag's licence in `COPYING`).
 
 ## Protocol notes
 
@@ -82,4 +82,4 @@ Thumb button source codes are `0xEA`–`0xEF`; their order on the mouse is not p
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Not affiliated with or endorsed by ASUS. ROG and Spatha are trademarks of ASUSTeK Computer Inc.
+MIT, see [LICENSE](LICENSE). The mouse protocol is ported from libratbag's ASUS driver (MIT); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with or endorsed by ASUS. ROG and Spatha are trademarks of ASUSTeK Computer Inc.
