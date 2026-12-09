@@ -15,6 +15,10 @@ Works over the 2.4 GHz dongle (`0b05:1979`) or cable (`0b05:1977`).
 
 > **Use at your own risk.** spatha4mac writes settings to the mouse's on-board memory using a reverse-engineered protocol. It has been tested on one Spatha X (firmware 17.145.41 / 1.0.34).
 
+## Known issues
+
+- While spatha4mac is running, F13–F20 are hidden from all apps, not just when the mouse sends them. If your keyboard has real F13–F19 keys (e.g. Apple's full-size keyboards), they won't reach apps.
+
 ## Install
 
 Download the latest `spatha4mac-<version>.zip` from [Releases](https://github.com/hanstaylor/spatha4mac/releases), unzip it and move `spatha4mac.app` to Applications. Requires macOS 15 or later; runs on Apple silicon and Intel.
