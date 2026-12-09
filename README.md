@@ -4,7 +4,7 @@ A shamelessly vibe coded native macOS app for the ASUS ROG Spatha X that allows 
 
 I will update the codebase as I see fit, mostly driven by what I want out of my mouse.
 
-The mouse stores its bindings on-board. Each non-standard button is programmed to send a key macOS ignores (F13–F20), and spatha4mac, running in the menu bar, turns those into actions: keyboard shortcuts, macOS commands (Mission Control, desktops, screenshots, media), mouse back/forward, opening apps or running shell commands. It also sets the mouse's DPI stages, polling rate, button response, angle snapping and lighting.
+The mouse stores its bindings on-board. Each non-standard button is programmed to send a key macOS ignores (F13–F20), and spatha4mac, running in the menu bar, turns those into actions: keyboard shortcuts, macOS commands (Mission Control, desktops, screenshots, media), mouse back/forward, hold to side-scroll, a gesture button (hold and swipe to switch desktops or open Mission Control), opening apps or running shell commands. It also sets the mouse's DPI stages, polling rate, button response, angle snapping and lighting.
 
 | Button | Sends |
 |---|---|
@@ -13,7 +13,7 @@ The mouse stores its bindings on-board. Each non-standard button is programmed t
 
 Works over the 2.4 GHz dongle (`0b05:1979`) or cable (`0b05:1977`).
 
-> **Use at your own risk.** Spatha writes settings to the mouse's on-board memory using a reverse-engineered protocol. It has been tested on one Spatha X (firmware 17.145.41 / 1.0.34).
+> **Use at your own risk.** spatha4mac writes settings to the mouse's on-board memory using a reverse-engineered protocol. It has been tested on one Spatha X (firmware 17.145.41 / 1.0.34).
 
 ## Install
 
@@ -50,7 +50,7 @@ With ad-hoc signing macOS may ask for the permissions again after a rebuild.
 
 - `Sources/SpathaCore`: HID input monitor (passive, never seizes the device), the remapper that performs actions, the config protocol (`SpathaConfig`) and the icon artwork (`SpathaArt`).
 - `Sources/SpathaApp`: SwiftUI menu bar app: mouse diagram, action editor, DPI and lighting pages, diagnostics.
-- `Sources/SpathaCLI`: `spatha-cli listen | read | set-dpi | set-led | raw | save | render-icon`.
+- `Sources/SpathaCLI`: `spatha-cli listen | read | set-dpi | set-led | raw | save | setup | render-icon`.
 - `icon/`: app icon; `icon/make-icns.sh` regenerates it.
 - `tools/`: Python tools from bring-up (need `pip install hidapi`):
   - `spatha.py dump`: print the mouse's current config as JSON.

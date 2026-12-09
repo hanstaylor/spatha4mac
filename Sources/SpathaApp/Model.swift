@@ -549,11 +549,28 @@ final class AppModel {
         }
     }
 
+    /// Appends to live.log. The log covers roughly the last day: once the current file is a day old
+    /// (or past 5 MB) it becomes live.1.log, replacing the previous one, and a fresh file starts.
     private func appendLive(_ line: String) {
         let url = mapURL.deletingLastPathComponent().appendingPathComponent("live.log")
+        logWrites += 1
+        if logWrites == 1 || logWrites % 200 == 0 { rotateLogIfNeeded(url) }
         let data = (line + "\n").data(using: .utf8)!
         if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(data); try? h.close() }
         else { try? data.write(to: url) }
+    }
+
+    @ObservationIgnored private var logWrites = 0
+
+    private func rotateLogIfNeeded(_ url: URL) {
+        let fm = FileManager.default
+        guard let attrs = try? fm.attributesOfItem(atPath: url.path) else { return }
+        let age = Date().timeIntervalSince((attrs[.creationDate] as? Date) ?? Date())
+        let size = (attrs[.size] as? NSNumber)?.intValue ?? 0
+        guard age > 24 * 3600 || size > 5_000_000 else { return }
+        let old = url.deletingLastPathComponent().appendingPathComponent("live.1.log")
+        try? fm.removeItem(at: old)
+        try? fm.moveItem(at: url, to: old)
     }
 }
 
